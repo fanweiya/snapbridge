@@ -13,6 +13,76 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestNativeEditorSelectionFrames(t *testing.T) {
+	e, tt := capturedEditor(t)
+	dragEditor(tt, 80, 70, 680, 470)
+	primary := e.config.Resolve(false, ui.Preferences{}).Primary
+	frameColor := color.RGBA{R: primary.R, G: primary.G, B: primary.B, A: primary.A}
+	t.Logf("选中边框颜色: #%02x%02x%02x", primary.R, primary.G, primary.B)
+	assertFrame := func(label string, selected bool) {
+		t.Helper()
+		info, ok := tt.Access(label)
+		if !ok {
+			t.Fatalf("没有找到选项: %s", label)
+		}
+		r := info.Bounds
+		picture := tt.Image()
+		for _, point := range []image.Point{
+			image.Pt(int(r.X+r.W/2), int(r.Y)), image.Pt(int(r.X+r.W/2), int(r.Y)+1),
+			image.Pt(int(r.X), int(r.Y+r.H/2)), image.Pt(int(r.X)+1, int(r.Y+r.H/2)),
+		} {
+			pixel := picture.RGBAAt(point.X, point.Y)
+			if (pixel == frameColor) != selected {
+				t.Fatalf("%s 边框像素错误 (%d,%d): %v，选中=%v，主题色=%v", label, point.X, point.Y, pixel, selected, frameColor)
+			}
+		}
+	}
+	colors := []struct{ name, hex string }{{"红色", "#e53935"}, {"橙色", "#fb8c00"}, {"绿色", "#43a047"}, {"蓝色", "#1e88e5"}, {"白色", "#ffffff"}, {"黑色", "#212121"}}
+	for _, chosen := range colors {
+		clickEditor(t, tt, "标注颜色 "+chosen.name)
+		tt.Move(30, 30)
+		for _, entry := range colors {
+			label := "标注颜色 " + entry.name
+			assertFrame(label, entry.name == chosen.name)
+			info, _ := tt.Access(label)
+			r := info.Bounds
+			want := ui.Hex(entry.hex)
+			found := false
+			picture := tt.Image()
+			for y := int(r.Y + 3); y < int(r.Y+r.H-3); y++ {
+				for x := int(r.X + 3); x < int(r.X+r.W-3); x++ {
+					pixel := picture.RGBAAt(x, y)
+					found = found || pixel.R == want.R && pixel.G == want.G && pixel.B == want.B
+				}
+			}
+			if !found {
+				t.Fatalf("%s 的色点没有保持原始颜色", label)
+			}
+			outline := ui.Hex("#94a3b8")
+			if entry.name == "黑色" {
+				outline = ui.Hex("#e2e8f0")
+			}
+			foundOutline := false
+			for y := int(r.Y+r.H/2) - 7; y <= int(r.Y+r.H/2)+7; y++ {
+				for x := int(r.X+r.W/2) - 7; x <= int(r.X+r.W/2)+7; x++ {
+					pixel := picture.RGBAAt(x, y)
+					foundOutline = foundOutline || pixel.R == outline.R && pixel.G == outline.G && pixel.B == outline.B
+				}
+			}
+			if !foundOutline {
+				t.Fatalf("%s 的色点轮廓没有显示，选中=%v", label, entry.name == chosen.name)
+			}
+		}
+	}
+	for _, chosen := range []string{"小号", "中号", "大号"} {
+		clickEditor(t, tt, chosen+"笔画")
+		tt.Move(30, 30)
+		for _, label := range []string{"小号", "中号", "大号"} {
+			assertFrame(label+"笔画", label == chosen)
+		}
+	}
+}
+
 func capturedEditor(t *testing.T) (*captureEditor, *ui.Tester) {
 	t.Helper()
 	capture, err := CaptureScreen()

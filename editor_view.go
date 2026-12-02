@@ -106,13 +106,29 @@ func (e *captureEditor) toolbar(c *ui.Context, t nui.Theme) {
 		ui.Row(c.Key("appearance")).Gap(4).AlignItems(ui.Center).Children(func() {
 			for _, entry := range []struct{ name, hex string }{{"红色", "#e53935"}, {"橙色", "#fb8c00"}, {"绿色", "#43a047"}, {"蓝色", "#1e88e5"}, {"白色", "#ffffff"}, {"黑色", "#212121"}} {
 				color := ui.Hex(entry.hex)
-				nui.Button(c.Key("color-"+entry.name), t, "●", nui.ButtonOptions{Size: nui.SM, Variant: nui.Ghost, AccessibleLabel: "标注颜色 " + entry.name, Active: e.color == color}).Width(30).TextColor(color).OnClick(func() { e.color = color })
+				selected := e.color == color
+				nui.Button(c.Key("color-"+entry.name), t, "", nui.ButtonOptions{
+					Size: nui.SM, Variant: nui.Ghost, Active: selected, ActiveVariant: nui.Outline, AccessibleLabel: "标注颜色 " + entry.name,
+					Style: func(root, label, leading, trailing ui.Element) {
+						selectionFrame(root, t, selected)
+					},
+				}).Size(30, 32).Padding(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+					outline := ui.Hex("#94a3b8")
+					if entry.name == "黑色" {
+						outline = ui.Hex("#e2e8f0")
+					}
+					ui.Box(c).Size(14, 14).Radius(7).Background(color).Border(2, outline)
+				}).OnClick(func() { e.color = color })
 			}
 			for _, entry := range []struct {
 				label string
 				value float32
 			}{{"小号", 2}, {"中号", 4}, {"大号", 8}} {
-				nui.Button(c.Key("weight-"+entry.label), t, entry.label, nui.ButtonOptions{Size: nui.SM, Variant: nui.Ghost, Active: e.weight == entry.value, AccessibleLabel: entry.label + "笔画"}).OnClick(func() { e.weight = entry.value })
+				selected := e.weight == entry.value
+				nui.Button(c.Key("weight-"+entry.label), t, entry.label, nui.ButtonOptions{
+					Size: nui.SM, Variant: nui.Ghost, Active: selected, ActiveVariant: nui.Outline, AccessibleLabel: entry.label + "笔画",
+					Style: func(root, label, leading, trailing ui.Element) { selectionFrame(root, t, selected) },
+				}).OnClick(func() { e.weight = entry.value })
 			}
 			nui.Button(c.Key("clipboard-mode"), t, "模式："+clipModeLabel(currentClipMode()), nui.ButtonOptions{Size: nui.SM, Variant: nui.Outline, AccessibleLabel: "切换剪贴板模式"}).OnClick(func() {
 				switch currentClipMode() {
@@ -136,6 +152,14 @@ func (e *captureEditor) toolbar(c *ui.Context, t nui.Theme) {
 			ui.Textf(c, "%d × %d", r.Dx(), r.Dy()).FontSize(12).TextColor(t.Muted)
 		})
 	})
+}
+
+func selectionFrame(button ui.Element, theme nui.Theme, selected bool) {
+	if selected {
+		button.Border(2, theme.Primary).Background(theme.Primary.Alpha(.12))
+	} else {
+		button.Border(2, ui.Transparent)
+	}
 }
 
 func clipModeLabel(mode string) string {
