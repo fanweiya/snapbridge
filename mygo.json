@@ -1,7 +1,7 @@
 {
   "name": "SnapBridge",
   "identifier": "com.fanweiya.snapbridge",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icon": "resources/icon.png",
   "resourcesExclude": ["icon.ico", "icon.png", "icon-preview.png", "tray-32.png", "tray-64.png"],
   "updates": {

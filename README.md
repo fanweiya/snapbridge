@@ -63,9 +63,11 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ## 验证
 
 ```powershell
-go test ./...
+pwsh -NoProfile -File scripts\ci.ps1
 powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
 ```
+
+GitHub Actions 在 `main` 提交、Pull Request 和手动触发时执行 `scripts\ci.ps1`，检查 Go 格式、依赖完整性和静态问题，运行完整测试并编译 Windows 程序。验证产物和覆盖率报告保存在 `.verification\ci`。
 
 自动化测试使用实际屏幕图像和 MyGo 视图引擎，覆盖原始像素导出、七类标注、操作历史、选区调整和文字输入。桌面验证使用 `agent-desktop` 的无障碍树与实际输入，并检查剪贴板和导出 PNG。
 

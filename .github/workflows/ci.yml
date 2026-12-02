@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows tests and build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check, test and compile
+        shell: pwsh
+        run: ./scripts/ci.ps1
+
+      - name: Upload executable and coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: snapbridge-windows-amd64
+          path: |
+            .verification/ci/SnapBridge.exe
+            .verification/ci/coverage.out
+          if-no-files-found: error
