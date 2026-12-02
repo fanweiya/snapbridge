@@ -3,8 +3,9 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "SnapBridge",
   identifier: "com.fanweiya.snapbridge",
-  version: "0.1.7",
+  version: "0.1.8",
   icon: "resources/icon.png",
+  resourcesExclude: ["icon.ico", "icon.png", "icon-preview.png", "tray-32.png", "tray-64.png"],
   // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
   // buildCommand and embeds frontendDist into the app.
   devUrl: "http://localhost:5173",
