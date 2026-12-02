@@ -97,12 +97,9 @@ func fireSnapshot(mode string) {
 	}
 }
 
-var snapshotCallback = syscall.NewCallback(func(nCode, wParam, lParam uintptr) uintptr {
+var snapshotCallback = syscall.NewCallback(func(nCode, wParam uintptr, kb *kbdllHookStruct) uintptr {
 	if int32(uint32(nCode)) == 0 {
-		// lParam 是系统在本次回调期间交给钩子的 KBDLLHOOKSTRUCT 指针，
-		// 转换出的指针只在这个栈帧里使用、不逃逸，是 syscall 回调的惯用写法；
-		// go vet 的 unsafeptr 检查在这里是已知误报，检查时带 -unsafeptr=false。
-		kb := (*kbdllHookStruct)(unsafe.Pointer(lParam))
+		// 系统在当前回调期间提供 KBDLLHOOKSTRUCT。
 		if kb.vkCode == vkSnapshot {
 			switch wParam {
 			case wmKeyDown, wmSysKeyDown:
@@ -112,7 +109,7 @@ var snapshotCallback = syscall.NewCallback(func(nCode, wParam, lParam uintptr) u
 			return 1
 		}
 	}
-	r, _, _ := procCallNextHookEx.Call(0, nCode, wParam, lParam)
+	r, _, _ := procCallNextHookEx.Call(0, nCode, wParam, uintptr(unsafe.Pointer(kb)))
 	return r
 })
 

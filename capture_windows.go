@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"syscall"
-	"time"
 	"unsafe"
 )
 
@@ -141,14 +140,13 @@ func CaptureScreen() (*ScreenCapture, error) {
 		img.Pix[i+3] = 255
 	}
 
-	return &ScreenCapture{Image: img, X: int(x), Y: int(y)}, nil
+	return &ScreenCapture{Image: img, X: int(int32(x)), Y: int(int32(y))}, nil
 }
 
 // dwmFlush 等桌面合成器把当前这一帧推上屏幕，确保遮罩消失后的区域已经重绘。
-// DWM 不可用时退回固定等待。
 func dwmFlush() {
 	if hres, _, _ := procDwmFlush.Call(); hres != 0 {
-		time.Sleep(33 * time.Millisecond)
+		panic(fmt.Sprintf("等待桌面合成失败: HRESULT %#x", hres))
 	}
 }
 
