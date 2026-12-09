@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.2.2"
+const appVersion = "0.2.3"
 
 var (
 	saveDir   string
@@ -256,7 +256,6 @@ func main() {
 	saveDir, err = filepath.Abs(*directory)
 	must(err)
 	mygo.App.SetLanguages("zh-Hans", "en")
-	useMirroredUpdates()
 	mygo.Use(native.New(updater.Options{Icon: appIconPNG()}))
 	mygo.App.WhenReady(func() {
 		setupTray()

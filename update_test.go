@@ -2,98 +2,95 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"io"
+	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/netproxy"
 )
 
-func testContext(t *testing.T) context.Context {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+func TestPublishedUpdateIntegrity(t *testing.T) {
+	configuration, err := os.ReadFile("mygo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config struct {
+		Updates struct {
+			URL       string `json:"url"`
+			PublicKey string `json:"publicKey"`
+		} `json:"updates"`
+	}
+	if err := json.Unmarshal(configuration, &config); err != nil {
+		t.Fatal(err)
+	}
+	if config.Updates.URL != "https://pub-a10cccd3a68c4c18a5d4b3937de0dffd.r2.dev/snapbridge" {
+		t.Fatalf("更新地址不符合项目配置: %s", config.Updates.URL)
+	}
+	key, err := base64.StdEncoding.DecodeString(config.Updates.PublicKey)
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		t.Fatalf("更新签名公钥无效: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
-	return ctx
-}
-
-// TestManifestURL 走真实网络取最新发布里的清单地址。
-func TestManifestURL(t *testing.T) {
-	url, err := manifestURL(testContext(t))
-	if err != nil {
-		t.Fatalf("manifestURL 失败: %v", err)
+	client := &http.Client{Transport: netproxy.Transport()}
+	fetch := func(url string, limit int64) []byte {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("User-Agent", "mygo-updater")
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("下载更新文件失败: %s %s", url, response.Status)
+		}
+		data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if int64(len(data)) > limit {
+			t.Fatalf("更新文件超出大小限制: %s", url)
+		}
+		return data
 	}
-	if !strings.HasSuffix(url, "update-windows-amd64.json") {
-		t.Errorf("清单地址不对: %s", url)
-	}
-	if !strings.Contains(url, updateRepo) {
-		t.Errorf("清单地址不在本仓库: %s", url)
-	}
-	t.Logf("清单地址: %s", url)
-}
-
-// TestManifestParses 取回清单并确认字段完整，签名必须是 base64 的 Ed25519。
-func TestManifestParses(t *testing.T) {
-	body, err := (githubSource{}).Manifest(testContext(t), false)
-	if err != nil {
-		t.Fatalf("取清单失败: %v", err)
-	}
-	defer body.Close()
-
-	raw, err := io.ReadAll(io.LimitReader(body, 1<<20))
-	if err != nil {
-		t.Fatalf("读清单失败: %v", err)
-	}
-	var m struct {
+	var manifest struct {
 		Version   string `json:"version"`
 		URL       string `json:"url"`
 		Size      int64  `json:"size"`
 		Signature string `json:"signature"`
 	}
-	if err := json.Unmarshal(raw, &m); err != nil {
-		t.Fatalf("清单不是合法 JSON: %v\n%s", err, raw)
+	if err := json.Unmarshal(fetch(config.Updates.URL+"/update-windows-amd64.json", 1<<20), &manifest); err != nil {
+		t.Fatal(err)
 	}
-	if m.Version == "" || m.URL == "" || m.Signature == "" {
-		t.Fatalf("清单字段不完整: %s", raw)
+	if manifest.Version == "" || !strings.HasPrefix(manifest.URL, "https://") || manifest.Size <= 0 || manifest.Size > 1<<30 {
+		t.Fatalf("更新清单字段无效: %+v", manifest)
 	}
-	if m.Size <= 0 {
-		t.Errorf("归档大小不对: %d", m.Size)
+	archive := fetch(manifest.URL, manifest.Size)
+	if int64(len(archive)) != manifest.Size {
+		t.Fatalf("完整更新包大小不一致: %d / %d", len(archive), manifest.Size)
 	}
-	if len(m.Signature) != 88 {
-		t.Errorf("签名长度应为 88（base64 的 Ed25519），实际 %d", len(m.Signature))
-	}
-	t.Logf("最新版本 %s，归档 %d 字节", m.Version, m.Size)
-}
-
-// TestOpenThroughFallsBack 前一个通道不通时要用下一个把同一个文件取回来。
-func TestOpenThroughFallsBack(t *testing.T) {
-	url, err := manifestURL(testContext(t))
+	signature, err := base64.StdEncoding.DecodeString(manifest.Signature)
 	if err != nil {
-		t.Fatalf("manifestURL 失败: %v", err)
+		t.Fatal(err)
 	}
-	prefixes := []string{"https://snapshot.invalid.", "https://also-broken.invalid/", ""}
-	body, err := openThrough(testContext(t), prefixes, url)
-	if err != nil {
-		t.Fatalf("回退后仍然失败: %v", err)
+	digest := sha256.Sum256(archive)
+	if !ed25519.Verify(ed25519.PublicKey(key), digest[:], signature) {
+		t.Fatal("完整更新包签名验证失败")
 	}
-	defer body.Close()
-	raw, err := io.ReadAll(io.LimitReader(body, 1<<20))
-	if err != nil {
-		t.Fatalf("读取失败: %v", err)
-	}
-	if !json.Valid(raw) {
-		t.Fatalf("回退取回的内容不是 JSON: %.200s", raw)
-	}
-}
-
-// TestOpenThroughReportsEveryChannel 全部通道失败时报错要说清试过哪些。
-func TestOpenThroughReportsEveryChannel(t *testing.T) {
-	prefixes := []string{"https://one.invalid.", "https://two.invalid./"}
-	_, err := openThrough(testContext(t), prefixes, "https://example.invalid/x.json")
-	if err == nil {
-		t.Fatal("全部失败时应该报错")
-	}
-	for _, want := range []string{"one.invalid", "two.invalid"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("错误信息里缺少 %s: %v", want, err)
-		}
-	}
+	t.Logf("公开更新 %s 完整包 %d 字节，SHA256 %x，签名通过", manifest.Version, len(archive), digest)
 }
