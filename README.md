@@ -45,7 +45,7 @@ SnapBridge.exe --capture=region --save-dir=D:\Screenshots
 
 从 [Releases](https://github.com/fanweiya/snapbridge/releases) 下载 `SnapBridge.exe` 或 Windows 安装包。安装包默认使用当前用户的 `%LOCALAPPDATA%\Programs\SnapBridge`；便携版需要放在当前用户可写的目录。
 
-自动更新检查 GitHub 发布，更新包通过 Ed25519 签名校验。程序保留 `.mygo-files` 记录安装文件，启动后清理更新过程中的旧文件。独立图标资源已经在打包配置中排除。
+自动更新通过官方发布地址检查版本，并使用系统代理设置下载更新包。更新包通过 Ed25519 签名校验。程序保留 `.mygo-files` 记录安装文件，启动后清理更新过程中的旧文件。独立图标资源已经在打包配置中排除。
 
 ## 构建
 
@@ -57,6 +57,16 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 `build.ps1` 使用 `MYGO_UPDATER_PRIVATE_KEY` 环境变量提供更新签名私钥。构建输出位于 `build\windows-amd64`，包含 EXE、NSIS 安装包、签名更新归档与更新清单。
+
+正式发布使用：
+
+```powershell
+pwsh -NoProfile -File build.ps1 -Upload
+```
+
+发布环境需要 `C:\workspace\fanweiya相关\publish_mygo_r2.py`、同目录 `requirements-mygo-r2.txt` 中的 Python 依赖，以及 `AWS_ACCESS_KEY_ID` 和 `AWS_SECRET_ACCESS_KEY` 环境变量。脚本在构建前检查发布依赖和凭据，上传并验证新版本文件后清理 R2 历史产物。
+
+R2 的 `snapbridge/` 目录仅保留最新版程序、安装包、完整更新包、来自上一版本的差量包、安装脚本、校验文件和更新清单。
 
 开发运行使用 `go run .` 或 `mygo dev`。中间结果保存在已忽略的 `.verification` 目录。
 
@@ -81,7 +91,7 @@ GitHub Actions 在 `main` 提交、Pull Request 和手动触发时执行 `script
 | overlay_windows.go | 虚拟桌面物理像素窗口定位 |
 | capture_windows.go | Win32 屏幕与活动窗口捕获 |
 | hotkey_windows.go | Print Screen 键盘钩子 |
-| update.go | GitHub 更新检查与下载来源 |
+| build.ps1 | 签名构建、R2 发布与历史文件清理 |
 | mygo.json | 应用标识、资源、版本与发布配置 |
 
 ## 许可

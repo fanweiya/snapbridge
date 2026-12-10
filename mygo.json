@@ -1,12 +1,13 @@
 {
   "name": "SnapBridge",
   "identifier": "com.fanweiya.snapbridge",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "icon": "resources/icon.png",
   "resourcesExclude": ["icon.ico", "icon.png", "icon-preview.png", "tray-32.png", "tray-64.png"],
   "updates": {
     "publicKey": "7VSdnRY8AraVMUPabVPTe2fIY1bjjRKhiQ62ifPNOQw=",
-    "url": "https://pub-a10cccd3a68c4c18a5d4b3937de0dffd.r2.dev/snapbridge"
+    "url": "https://pub-a10cccd3a68c4c18a5d4b3937de0dffd.r2.dev/snapbridge",
+    "deltas": 1
   },
   "out": "build"
 }

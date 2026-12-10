@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.2.3"
+const appVersion = "0.2.4"
 
 var (
 	saveDir   string
