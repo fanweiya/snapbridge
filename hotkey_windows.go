@@ -85,6 +85,7 @@ func snapshotMode() string {
 // 时间戳只在请求真的进入队列后才记：通道满时请求被丢，
 // 要是那时也记了时间，之后 280 毫秒内的按键会被去抖挡掉，一起丢掉。
 func fireSnapshot(mode string) {
+	validateCaptureMode(mode)
 	snapshotMu.Lock()
 	defer snapshotMu.Unlock()
 	if time.Since(lastSnapshot) < snapshotGuard {
@@ -132,11 +133,20 @@ func startSnapshotHook() error {
 			return
 		}
 		ready <- nil
+		defer func() {
+			result, _, err := procUnhookWindowsHook.Call(h)
+			if result == 0 {
+				log.Panicf("operation=keyboard_hook stage=unhook error=%v", err)
+			}
+		}()
 
 		for {
-			r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
-			if int32(uint32(r)) <= 0 {
-				procUnhookWindowsHook.Call(h)
+			r, _, err := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+			if int32(uint32(r)) < 0 {
+				log.Panicf("operation=keyboard_hook stage=GetMessageW error=%v", err)
+			}
+			if r == 0 {
+				log.Printf("operation=keyboard_hook status=stopped")
 				return
 			}
 		}

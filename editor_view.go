@@ -32,17 +32,8 @@ func (e *captureEditor) view(c *ui.Context) {
 		c.OnWindowShortcut(ui.Ctrl, ui.KeyZ, e.undo)
 		c.OnWindowShortcut(ui.Ctrl, ui.KeyY, e.redo)
 		c.OnWindowShortcut(ui.Ctrl, ui.KeyA, func() { b := e.capture.Image.Bounds(); e.selection = ui.Rect{W: float32(b.Dx()), H: float32(b.Dy())} })
-		remove := func() {
-			if e.selected >= 0 && e.selected < len(e.shapes) {
-				e.record(e.snapshot())
-				e.shapes = append(e.shapes[:e.selected], e.shapes[e.selected+1:]...)
-				e.selected = -1
-			} else {
-				e.undo()
-			}
-		}
-		c.OnWindowShortcut(0, ui.KeyDelete, remove)
-		c.OnWindowShortcut(0, ui.KeyBackspace, remove)
+		c.OnWindowShortcut(0, ui.KeyDelete, e.removeSelected)
+		c.OnWindowShortcut(0, ui.KeyBackspace, e.removeSelected)
 		for _, tool := range shotTools {
 			c.OnWindowShortcut(0, tool.key, func() { e.setTool(tool.id) })
 		}

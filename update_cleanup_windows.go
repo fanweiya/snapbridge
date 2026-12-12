@@ -14,12 +14,8 @@ import (
 func startUpdateCleanup() {
 	go func() {
 		executable, err := os.Executable()
-		if err != nil {
-			panic(err)
-		}
-		if err := cleanUpdatedFiles(filepath.Dir(executable), filepath.Base(executable)); err != nil {
-			panic(err)
-		}
+		must(err)
+		must(cleanUpdatedFiles(filepath.Dir(executable), filepath.Base(executable)))
 	}()
 }
 

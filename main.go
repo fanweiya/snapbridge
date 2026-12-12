@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.2.4"
+const appVersion = "0.2.5"
 
 var (
 	saveDir   string
@@ -31,8 +31,15 @@ var (
 
 func must(err error) {
 	if err != nil {
-		panic(err)
+		log.Panicf("version=%s error=%v", appVersion, err)
 	}
+}
+
+func openRuntimeLog(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 }
 
 func currentClipMode() string {
@@ -62,7 +69,7 @@ func writeShot(data []byte) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	file, err := os.OpenFile(filepath.Join(dir, "shot_"+now.Format("20060102_150405.000000000")+".png"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	file, err := os.CreateTemp(dir, "shot_"+now.Format("20060102_150405.000000000")+"_*.png")
 	if err != nil {
 		return "", err
 	}
@@ -89,6 +96,9 @@ func copyShot(path string, data []byte, mode string) error {
 	if mode == "" {
 		mode = currentClipMode()
 	}
+	if mode != "image" && mode != "both" && mode != "path" {
+		return fmt.Errorf("未知的复制方式: %s", mode)
+	}
 	if mode == "image" {
 		return mygo.Clipboard.Write(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, data))))
 	}
@@ -99,17 +109,19 @@ func copyShot(path string, data []byte, mode string) error {
 	item := transfer.NewItem(transfer.Bytes(transfer.FileList, files), transfer.Bytes(transfer.Text, []byte(path)))
 	if mode == "both" {
 		item = transfer.NewItem(transfer.Bytes(transfer.FileList, files), transfer.Bytes(transfer.Text, []byte(path)), transfer.Bytes(transfer.PNG, data))
-	} else if mode != "path" {
-		return fmt.Errorf("未知的复制方式: %s", mode)
 	}
 	return mygo.Clipboard.Write(transfer.New(item))
 }
 
 func openCapture(mode string) {
+	validateCaptureMode(mode)
 	if !captureMu.TryLock() {
+		log.Printf("operation=capture status=ignored reason=busy mode=%s", mode)
 		return
 	}
 	defer captureMu.Unlock()
+	started := time.Now()
+	log.Printf("operation=capture status=start mode=%s", mode)
 	closeOverlay()
 	capture, err := CaptureScreen()
 	must(err)
@@ -129,6 +141,7 @@ func openCapture(mode string) {
 	default:
 		panic("未知截图模式: " + mode)
 	}
+	log.Printf("operation=capture status=captured mode=%s bounds=%v origin=(%d,%d) elapsed=%s", mode, bounds, capture.X, capture.Y, time.Since(started))
 	editor := newCaptureEditor(capture, preset)
 	window := mygo.NewWindow(mygo.WindowOptions{
 		Title: "SnapBridge", Width: 800, Height: 600,
@@ -173,6 +186,12 @@ func closeOverlay() {
 }
 
 func (e *captureEditor) finish(mode string) {
+	if mode == "" {
+		mode = currentClipMode()
+	}
+	if mode != "image" && mode != "both" && mode != "path" {
+		panic("未知的复制方式: " + mode)
+	}
 	if !captureMu.TryLock() {
 		return
 	}
@@ -180,13 +199,26 @@ func (e *captureEditor) finish(mode string) {
 	if !isCurrentOverlay(e.window) {
 		return
 	}
+	if e.drag != "" {
+		e.pointerUp(false)
+	}
 	e.commitText()
+	started := time.Now()
+	log.Printf("operation=export status=start mode=%s rect=%v annotations=%d", mode, e.cropRect(), len(e.shapes))
 	data, err := e.encodePNG()
 	must(err)
+	log.Printf("operation=export status=encoded bytes=%d elapsed=%s", len(data), time.Since(started))
 	path, err := writeShot(data)
 	must(err)
 	must(copyShot(path, data, mode))
+	log.Printf("operation=export status=complete mode=%s path=%q bytes=%d elapsed=%s", mode, path, len(data), time.Since(started))
 	closeOverlay()
+}
+
+func validateCaptureMode(mode string) {
+	if mode != "region" && mode != "fullscreen" && mode != "window" {
+		panic("未知截图模式: " + mode)
+	}
 }
 
 func (e *captureEditor) cancel() {
@@ -197,10 +229,6 @@ func (e *captureEditor) cancel() {
 	if isCurrentOverlay(e.window) {
 		closeOverlay()
 	}
-}
-
-func notify(title, body string) {
-	must(mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show())
 }
 
 func buildTrayMenu() *mygo.Menu {
@@ -247,14 +275,25 @@ func registerHotkeys() {
 }
 
 func main() {
-	startUpdateCleanup()
 	home, err := os.UserHomeDir()
 	must(err)
 	captureMode := flag.String("capture", "", "启动后打开截图：region/fullscreen/window")
 	directory := flag.String("save-dir", filepath.Join(home, "Pictures", "SnapBridge"), "截图保存目录")
 	flag.Parse()
+	if *captureMode != "" {
+		validateCaptureMode(*captureMode)
+	}
 	saveDir, err = filepath.Abs(*directory)
 	must(err)
+	configuration, err := os.UserConfigDir()
+	must(err)
+	logFile, err := openRuntimeLog(filepath.Join(configuration, "SnapBridge", "logs", "snapbridge.log"))
+	must(err)
+	log.SetOutput(logFile)
+	log.SetFlags(log.Ldate | log.Ltime | log.Lmicroseconds | log.Lshortfile)
+	defer func() { must(logFile.Close()) }()
+	log.Printf("operation=startup version=%s save_dir=%q", appVersion, saveDir)
+	startUpdateCleanup()
 	mygo.App.SetLanguages("zh-Hans", "en")
 	mygo.Use(native.New(updater.Options{Icon: appIconPNG()}))
 	mygo.App.WhenReady(func() {

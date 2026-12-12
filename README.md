@@ -23,6 +23,8 @@ Windows 原生 Go 截图标注工具。一次复制可以同时提供图片、�
 
 选区提供八个调整手柄。选择工具可以移动标注或移动裁切区域。矩形工具配合 Shift 绘制正方形。文字输入使用原生多行控件，Enter 确认、Shift+Enter 换行。放大镜显示截图像素与屏幕坐标。
 
+取消重新选区或结束过小的选区手势时，原选区、标注与撤销记录保持完整。拖动期间使用撤销、重做、删除标注或切换工具会结束当前手势。
+
 工具栏提供六种颜色、三种笔画尺寸，以及图片与路径、图片、路径三种剪贴板模式。每次复制都会在截图目录保存 PNG；取消截图不会创建文件。
 
 ## 后台运行
@@ -31,7 +33,9 @@ Windows 原生 Go 截图标注工具。一次复制可以同时提供图片、�
 
 Windows 的 Print Screen 截图开关通过当前用户的 `Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled` 设置管理。启动时接管 Print Screen，托盘菜单可以归还给系统。`Win+Shift+S` 继续由 Windows 处理。
 
-截图保存在 `%USERPROFILE%\Pictures\SnapBridge\<年-月>`。文件名含纳秒时间，避免连续截图使用相同名称。
+截图保存在 `%USERPROFILE%\Pictures\SnapBridge\<年-月>`。文件名包含纳秒时间和唯一后缀，支持并发保存。
+
+运行日志位于 `%APPDATA%\SnapBridge\logs\snapbridge.log`，记录版本、截图范围、导出阶段、输出路径、耗时和错误位置。
 
 也可以直接打开截图界面并指定保存目录：
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"math"
@@ -17,9 +18,10 @@ import (
 type shotPoint struct{ X, Y float32 }
 
 type annotation struct {
-	Kind         string
-	Box          ui.Rect
-	From, To     shotPoint
+	Kind     string
+	Box      ui.Rect
+	From, To shotPoint
+	// 已提交的画笔点保持只读，移动标注时创建独立切片。
 	Points       []shotPoint
 	Text         string
 	Color        ui.Color
@@ -51,6 +53,7 @@ type captureEditor struct {
 	origin, pointer       shotPoint
 	originalBox           ui.Rect
 	originalShape         annotation
+	originalSelected      int
 	before                annotationState
 	draft                 *annotation
 	text                  string
@@ -62,6 +65,13 @@ type captureEditor struct {
 func newCaptureEditor(capture *ScreenCapture, preset image.Rectangle) *captureEditor {
 	if capture == nil || capture.Image == nil || capture.Image.Bounds().Empty() {
 		panic("截图图像为空")
+	}
+	bounds := capture.Image.Bounds()
+	if bounds.Min != (image.Point{}) {
+		panic(fmt.Sprintf("截图像素起点必须为零: bounds=%v", bounds))
+	}
+	if preset != (image.Rectangle{}) && (preset.Empty() || !preset.In(bounds)) {
+		panic(fmt.Sprintf("预设选区超出截图: preset=%v bounds=%v", preset, bounds))
 	}
 	config := nui.DefaultApp()
 	config.Mode = nui.DarkMode
@@ -103,20 +113,12 @@ func (e *captureEditor) cropRect() image.Rectangle {
 	return image.Rect(int(math.Round(float64(r.X))), int(math.Round(float64(r.Y))), int(math.Round(float64(r.X+r.W))), int(math.Round(float64(r.Y+r.H)))).Intersect(e.capture.Image.Bounds())
 }
 
-func cloneAnnotations(shapes []annotation) []annotation {
-	result := append([]annotation(nil), shapes...)
-	for i := range result {
-		result[i].Points = append([]shotPoint(nil), result[i].Points...)
-	}
-	return result
-}
-
 func (e *captureEditor) snapshot() annotationState {
-	return annotationState{Shapes: cloneAnnotations(e.shapes), Number: e.number}
+	return annotationState{Shapes: append([]annotation(nil), e.shapes...), Number: e.number}
 }
 
 func (e *captureEditor) restore(state annotationState) {
-	e.shapes, e.number = cloneAnnotations(state.Shapes), state.Number
+	e.shapes, e.number = append([]annotation(nil), state.Shapes...), state.Number
 	e.selected = -1
 }
 
@@ -126,6 +128,9 @@ func (e *captureEditor) record(state annotationState) {
 }
 
 func (e *captureEditor) undo() {
+	if e.drag != "" {
+		e.pointerUp(true)
+	}
 	if len(e.history) == 0 {
 		return
 	}
@@ -135,18 +140,48 @@ func (e *captureEditor) undo() {
 }
 
 func (e *captureEditor) setTool(tool string) {
+	valid := false
+	for _, candidate := range shotTools {
+		valid = valid || candidate.id == tool
+	}
+	if !valid {
+		panic("未知标注工具: " + tool)
+	}
+	if e.drag != "" {
+		e.pointerUp(true)
+	}
 	e.commitText()
 	e.tool = tool
 	e.selected = -1
 }
 
 func (e *captureEditor) redo() {
+	if e.drag != "" {
+		e.pointerUp(true)
+	}
 	if len(e.future) == 0 {
 		return
 	}
 	e.history = append(e.history, e.snapshot())
 	e.restore(e.future[len(e.future)-1])
 	e.future = e.future[:len(e.future)-1]
+}
+
+func (e *captureEditor) removeSelected() {
+	selected := e.selected
+	if e.drag != "" {
+		e.pointerUp(true)
+		if selected >= 0 {
+			e.selected = selected
+		}
+	}
+	if e.selected >= 0 && e.selected < len(e.shapes) {
+		e.record(e.snapshot())
+		e.shapes = append(e.shapes[:e.selected], e.shapes[e.selected+1:]...)
+		e.selected = -1
+	} else {
+		e.undo()
+	}
 }
 
 func (s annotation) bounds() ui.Rect {
@@ -246,18 +281,21 @@ func selectionHandles(r ui.Rect) []selectionHandle {
 }
 
 func (e *captureEditor) pointerDown(p shotPoint) {
+	if e.drag != "" {
+		e.pointerUp(true)
+	}
 	e.commitText()
 	e.origin, e.before = p, e.snapshot()
+	e.originalSelected = e.selected
 	if handle := e.handleAt(p); handle != "" {
 		e.drag, e.handle, e.originalBox = "handle", handle, e.selection
 		return
 	}
 	if e.selection.W <= 0 || !inside(e.selection, p) {
 		e.drag = "select"
+		e.originalBox = e.selection
 		e.selection = ui.Rect{X: p.X, Y: p.Y}
 		e.shapes = nil
-		e.history = nil
-		e.future = nil
 		e.number = 0
 		e.selected = -1
 		return
@@ -266,7 +304,7 @@ func (e *captureEditor) pointerDown(p shotPoint) {
 		e.selected = e.hit(p)
 		if e.selected >= 0 {
 			e.drag = "shape"
-			e.originalShape = cloneAnnotations(e.shapes[e.selected : e.selected+1])[0]
+			e.originalShape = e.shapes[e.selected]
 		} else {
 			e.drag = "move"
 			e.originalBox = e.selection
@@ -352,12 +390,14 @@ func (e *captureEditor) pointerMove(p shotPoint, shift bool) {
 }
 
 func (e *captureEditor) pointerUp(canceled bool) {
-	if canceled {
+	if canceled || e.drag == "select" && (e.selection.W < 6 || e.selection.H < 6) {
 		if e.drag == "shape" {
 			e.restore(e.before)
 		}
 		if e.drag == "select" {
-			e.selection = ui.Rect{}
+			e.selection = e.originalBox
+			e.restore(e.before)
+			e.selected = e.originalSelected
 		}
 		if e.drag == "move" || e.drag == "handle" {
 			e.selection = e.originalBox
@@ -366,8 +406,8 @@ func (e *captureEditor) pointerUp(canceled bool) {
 		e.drag = ""
 		return
 	}
-	if e.drag == "select" && (e.selection.W < 6 || e.selection.H < 6) {
-		e.selection = ui.Rect{}
+	if e.drag == "select" {
+		e.history, e.future = nil, nil
 	}
 	if e.drag == "draw" && e.draft != nil {
 		s := *e.draft
@@ -422,14 +462,28 @@ func (e *captureEditor) prepareMosaic(s *annotation) {
 }
 
 func (e *captureEditor) encodePNG() ([]byte, error) {
+	for _, value := range []float32{e.selection.X, e.selection.Y, e.selection.W, e.selection.H} {
+		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+			return nil, fmt.Errorf("选区包含无效坐标: selection=%v", e.selection)
+		}
+	}
+	if e.selection != (ui.Rect{}) && (e.selection.W <= 0 || e.selection.H <= 0) {
+		return nil, fmt.Errorf("选区尺寸无效: selection=%v", e.selection)
+	}
 	r := e.cropRect()
-	bitmap := ui.NewBitmap(e.capture.Image)
-	output := ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, box ui.Rect) {
-			p.ImageRegion(bitmap, ui.Rect{X: float32(r.Min.X), Y: float32(r.Min.Y), W: float32(r.Dx()), H: float32(r.Dy())}, box, ui.ImageOptions{})
-			p.Transform(ui.Translation(-float32(r.Min.X), -float32(r.Min.Y)), 0, 0, func() { e.paintAnnotations(p) })
-		})
-	}, r.Dx(), r.Dy(), 1)
+	if r.Empty() {
+		return nil, fmt.Errorf("选区没有可导出像素: selection=%v bounds=%v", e.selection, e.capture.Image.Bounds())
+	}
+	var output image.Image = e.capture.Image.SubImage(r)
+	if len(e.shapes) != 0 {
+		bitmap := ui.NewBitmap(e.capture.Image)
+		output = ui.Render(func(c *ui.Context) {
+			ui.Box(c).Fill().Draw(func(p *ui.Painter, box ui.Rect) {
+				p.ImageRegion(bitmap, ui.Rect{X: float32(r.Min.X), Y: float32(r.Min.Y), W: float32(r.Dx()), H: float32(r.Dy())}, box, ui.ImageOptions{})
+				p.Transform(ui.Translation(-float32(r.Min.X), -float32(r.Min.Y)), 0, 0, func() { e.paintAnnotations(p) })
+			})
+		}, r.Dx(), r.Dy(), 1)
+	}
 	var buffer bytes.Buffer
 	if err := png.Encode(&buffer, output); err != nil {
 		return nil, err
