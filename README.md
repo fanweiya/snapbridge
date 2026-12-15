@@ -24,9 +24,9 @@ Annotate a Windows screenshot and copy all three formats in one step.
 
 1. Launch **SnapBridge.exe** from a writable folder, or run the installer from [Releases](https://github.com/fanweiya/snapbridge/releases). The installer uses `%LOCALAPPDATA%\Programs\SnapBridge` by default.
 2. Press **Print Screen**, drag a rectangle and press **A** to draw an arrow. Press **Enter** to finish.
-3. With **图片 + 路径** selected in the tray menu, try pasting into an image editor, File Explorer and a plain text editor. Each app chooses a format it accepts from the same clipboard.
+3. In the tray menu, choose the option that copies both the image and its path. Paste into an image editor, File Explorer and a text editor. Each app picks a format it accepts from the same clipboard.
 
-Every completed copy saves a PNG in `%USERPROFILE%\Pictures\SnapBridge\YYYY-MM`. Canceling a capture creates no file. Choose **只要图片** or **只要路径** in the tray menu to limit the clipboard contents.
+Every completed copy saves a PNG in `%USERPROFILE%\Pictures\SnapBridge\YYYY-MM`. Canceling a capture creates no file. You can also set the tray menu to copy only the image or only its file path.
 
 ## Keyboard shortcuts
 
@@ -49,7 +49,7 @@ Drag a handle to resize the selection. Use **V** to move an annotation or the cr
 
 SnapBridge runs in the notification area. Use its tray menu to capture, open the screenshot folder, choose clipboard formats, check for updates or exit.
 
-On startup, SnapBridge takes over Print Screen using the current user's `Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled` setting. Clear **接管 Print Screen 键** in the tray menu to return the key to Windows. **Win+Shift+S** stays available.
+On startup, SnapBridge takes over Print Screen using the current user's `Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled` setting. To return the key to Windows, turn off the Print Screen option in the tray menu. **Win+Shift+S** stays available.
 
 To start a capture directly, run the following command from the app directory. The `--capture` options are `region`, `fullscreen` and `window`.
 
