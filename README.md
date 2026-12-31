@@ -43,7 +43,7 @@ Every completed copy saves a PNG in `%USERPROFILE%\Pictures\SnapBridge\YYYY-MM`.
 | Ctrl+Shift+C / Ctrl+S | Copy the file path / save and copy |
 | Esc | Cancel text editing or the capture |
 
-Drag a handle to resize the selection. Use **V** to move an annotation or the crop. Hold **Shift** while drawing a rectangle to make a square. When editing text, **Enter** confirms and **Shift+Enter** starts a new line. The magnifier shows pixel detail and screen coordinates. The toolbar offers six colors and three stroke sizes.
+Drag a handle to resize the selection. Use **V** to move an annotation or the crop. Hold **Shift** while drawing a rectangle to make a square. When editing text, **Enter** confirms and **Shift+Enter** starts a new line. The magnifier shows pixel detail and screen coordinates. The toolbar offers six colors and three stroke sizes. It sits below the selection by default; the flip button on the toolbar moves it above the selection (bottom to top for a fullscreen selection) when it covers what you want to annotate.
 
 ## Tray, files and updates
 
