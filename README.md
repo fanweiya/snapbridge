@@ -70,7 +70,9 @@ pwsh -NoProfile -File scripts/ci.ps1
 
 [scripts/ci.ps1](scripts/ci.ps1) checks formatting, dependencies and static analysis, runs the tests and builds the Windows binary. Tests cover pixel export, annotations, undo and redo, selection handles and text input. Use [scripts/smoke-test.ps1](scripts/smoke-test.ps1) for an interactive desktop check.
 
-[main.go](main.go) manages the tray and clipboard. [editor.go](editor.go) handles annotations and PNG export. [editor_view.go](editor_view.go) handles editing and shortcuts. Maintainers use [build.ps1](build.ps1) with the MyGo CLI, NSIS and a signing key for installer and update packages.
+[main.go](main.go) manages the tray and clipboard. [editor.go](editor.go) handles annotations and PNG export. [editor_view.go](editor_view.go) handles editing and shortcuts. Local builds need no signing key. A matching version tag runs the [release workflow](.github/workflows/release.yml). Only its signing step reads the project's Ed25519 key from the `update-signing` environment. Maintainers run `./build.ps1 -Upload` to verify the signed release and publish it to R2.
+
+Older installations receive 0.2.9 through their original update channel. After restarting, check for updates again to get releases signed with the new key.
 
 ## License
 
