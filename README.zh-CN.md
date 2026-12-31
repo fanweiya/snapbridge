@@ -70,9 +70,9 @@ pwsh -NoProfile -File scripts/ci.ps1
 
 [scripts/ci.ps1](scripts/ci.ps1) 检查格式、依赖和静态问题，运行测试并编译 Windows 程序。测试覆盖像素导出、标注、撤销重做、选区调整和文字输入。桌面交互验证使用 [scripts/smoke-test.ps1](scripts/smoke-test.ps1)。
 
-[main.go](main.go) 管理托盘和剪贴板，[editor.go](editor.go) 负责标注和 PNG 导出，[editor_view.go](editor_view.go) 处理编辑交互和快捷键。本地构建无需私钥。推送与版本号匹配的标签后，[发布流程](.github/workflows/release.yml) 仅在签名步骤读取 `update-signing` 环境中的项目专用 Ed25519 私钥。维护者执行 `./build.ps1 -Upload` 验签并发布到 R2。
+[main.go](main.go) 管理托盘和剪贴板，[editor.go](editor.go) 负责标注和 PNG 导出，[editor_view.go](editor_view.go) 处理编辑交互和快捷键。本地构建无需私钥。推送与版本号匹配的标签后，[发布流程](.github/workflows/release.yml) 仅在签名步骤读取 `update-signing` 环境中的项目专用 Ed25519 私钥，签署更新清单和完整包，自动发布到 GitHub Releases。
 
-旧版通过原更新地址安装 0.2.9，重启后再次检查更新，即可获取使用新密钥签名的版本。
+检查更新和下载完整包时优先直连 GitHub Releases。下载或验证失败时，依次通过 gh-proxy.com 和 gh-proxy.org 读取同一份公开文件。程序会验证清单签名，并在安装前校验完整包。旧版通过原地址获取过渡更新，安装后重启即可。
 
 ## 许可证
 

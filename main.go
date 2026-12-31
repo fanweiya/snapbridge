@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.2.9"
+const appVersion = "0.2.10"
 
 var (
 	saveDir   string
@@ -279,6 +279,7 @@ func registerHotkeys() {
 }
 
 func main() {
+	configureUpdates()
 	home, err := os.UserHomeDir()
 	must(err)
 	captureMode := flag.String("capture", "", "启动后打开截图：region/fullscreen/window")
