@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/draw"
 	"image/png"
 	"math"
@@ -345,5 +346,115 @@ func BenchmarkImageContourSnapshot(b *testing.B) {
 	b.ReportMetric(float64(len(e.shapes[0].Points)), "points")
 	for range b.N {
 		benchmarkSnapshot = e.snapshot()
+	}
+}
+
+// 导出判据比解码像素不比压缩字节：马赛克必须真的改变遮挡区，
+// 区外保持底图，取消重选前后像素相同，撤销/重做/确认重选分别成立。
+func TestExportPixelsMosaicCancelUndoRedoReselect(t *testing.T) {
+	base := image.NewRGBA(image.Rect(0, 0, 200, 200))
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 200; x++ {
+			if (x/10+y/10)%2 == 0 {
+				base.Set(x, y, color.RGBA{255, 255, 255, 255})
+			} else {
+				base.Set(x, y, color.RGBA{0, 0, 0, 255})
+			}
+		}
+	}
+	e := newCaptureEditor(&ScreenCapture{Image: base}, image.Rect(0, 0, 120, 120))
+	e.setTool("mosaic")
+	e.pointerDown(shotPoint{40, 40})
+	e.pointerMove(shotPoint{80, 80}, false)
+	e.pointerUp(false)
+	decode := func() image.Image {
+		data, err := e.encodePNG()
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	before := decode()
+	if b := before.Bounds(); b.Dx() != 120 || b.Dy() != 120 {
+		t.Fatalf("导出尺寸应为 120x120，得到 %v", b)
+	}
+	changed, outside := 0, 0
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 120; x++ {
+			got := before.At(x, y)
+			want := base.At(x, y)
+			gr, gg, gb, _ := got.RGBA()
+			wr, wg, wb, _ := want.RGBA()
+			same := gr == wr && gg == wg && gb == wb
+			if x >= 44 && x < 76 && y >= 44 && y < 76 && !same {
+				changed++
+			}
+			if (x < 36 || x >= 84 || y < 36 || y >= 84) && !same {
+				outside++
+			}
+		}
+	}
+	if changed == 0 {
+		t.Fatal("马赛克遮挡区像素未改变，导出漏画遮挡")
+	}
+	if outside != 0 {
+		t.Fatalf("遮挡区外 %d 个像素被改变", outside)
+	}
+	e.setTool("select")
+	e.pointerDown(shotPoint{150, 150})
+	e.pointerMove(shotPoint{180, 180}, false)
+	e.pointerUp(true) // 取消这次拖动
+	after := decode()
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 120; x++ {
+			ar, ag, ab, _ := after.At(x, y).RGBA()
+			br, bg, bb, _ := before.At(x, y).RGBA()
+			if ar != br || ag != bg || ab != bb {
+				t.Fatalf("取消重选后像素 (%d,%d) 改变", x, y)
+			}
+		}
+	}
+	e.undo()
+	undone := decode()
+	ur, _, _, _ := undone.At(60, 60).RGBA()
+	wr, _, _, _ := base.At(60, 60).RGBA()
+	if ur != wr {
+		t.Fatal("撤销后遮挡区应回到底图")
+	}
+	e.redo()
+	redone := decode()
+	rr, _, _, _ := redone.At(60, 60).RGBA()
+	br2, _, _, _ := before.At(60, 60).RGBA()
+	if rr != br2 {
+		t.Fatal("重做后遮挡区应恢复")
+	}
+	e.setTool("select")
+	e.pointerDown(shotPoint{150, 150})
+	e.pointerMove(shotPoint{180, 180}, false)
+	e.pointerUp(false) // 确认重选
+	reselected := decode()
+	if b := reselected.Bounds(); b.Dx() != 30 || b.Dy() != 30 {
+		t.Fatalf("确认重选后导出应为 30x30，得到 %v", b)
+	}
+}
+
+func TestToolbarYFlip(t *testing.T) {
+	// 普通选区：默认下沿，换边到上沿。
+	if y := toolbarY(200, 100, 800, 136, false); y != 312 {
+		t.Fatalf("默认应在选区下方，得到 %v", y)
+	}
+	if y := toolbarY(200, 100, 800, 136, true); y != 52 {
+		t.Fatalf("换边应在选区上方，得到 %v", y)
+	}
+	// 全屏选区：默认贴底，换边贴顶。
+	if y := toolbarY(0, 800, 800, 136, false); y != 800-136-36 {
+		t.Fatalf("全屏默认应贴底，得到 %v", y)
+	}
+	if y := toolbarY(0, 800, 800, 136, true); y != 12 {
+		t.Fatalf("全屏换边应贴顶，得到 %v", y)
 	}
 }

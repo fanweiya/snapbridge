@@ -83,11 +83,7 @@ func (e *captureEditor) toolbar(c *ui.Context, t nui.Theme) {
 	sx, sy := e.scale()
 	width, height := min(float32(590), e.viewWidth-24), float32(136)
 	x := max(12, min(e.selection.X/sx, e.viewWidth-width-12))
-	y := (e.selection.Y+e.selection.H)/sy + 12
-	if y+height > e.viewHeight-36 {
-		y = e.selection.Y/sy - height - 12
-	}
-	y = max(12, min(y, e.viewHeight-height-36))
+	y := toolbarY(e.selection.Y/sy, e.selection.H/sy, e.viewHeight, height, e.toolbarFlipped)
 	ui.Column(c.Key("annotation-toolbar")).Absolute().Left(x).Top(y).Width(width).Padding(10).Gap(6).Radius(9).Background(t.Background).Border(1, t.Border).ZIndex(10).Label("标注工具").Children(func() {
 		ui.Row(c.Key("tools")).Gap(3).Children(func() {
 			for _, tool := range shotTools {
@@ -139,10 +135,36 @@ func (e *captureEditor) toolbar(c *ui.Context, t nui.Theme) {
 			nui.Button(c.Key("copy-path"), t, "复制路径", nui.ButtonOptions{Size: nui.SM, Variant: nui.Outline}).OnClick(func() { e.finish("path") })
 			nui.Button(c.Key("copy"), t, "复制完成", nui.ButtonOptions{Size: nui.SM, Variant: nui.Solid}).OnClick(func() { e.finish("") })
 			nui.Button(c.Key("cancel"), t, "取消", nui.ButtonOptions{Size: nui.SM, Variant: nui.Ghost}).OnClick(e.cancel)
+			nui.Button(c.Key("toolbar-flip"), t, "换边", nui.ButtonOptions{Size: nui.SM, Variant: nui.Ghost, AccessibleLabel: "工具栏换到选区另一侧"}).OnClick(func() { e.toolbarFlipped = !e.toolbarFlipped })
 			r := e.cropRect()
 			ui.Textf(c, "%d × %d", r.Dx(), r.Dy()).FontSize(12).TextColor(t.Muted)
 		})
 	})
+}
+
+// toolbarY 决定工具栏纵坐标：默认贴选区下沿，放不下翻到上沿；
+// flipped 时上下互换，全屏选区则在视口上下沿之间切换。
+func toolbarY(selY, selH, viewH, height float32, flipped bool) float32 {
+	below := selY + selH + 12
+	above := selY - height - 12
+	y := below
+	if flipped {
+		y = above
+	}
+	if y+height > viewH-36 || y < 12 {
+		other := above
+		if flipped {
+			other = below
+		}
+		if other >= 12 && other+height <= viewH-36 {
+			y = other
+		} else if flipped {
+			y = 12
+		} else {
+			y = viewH - height - 36
+		}
+	}
+	return max(12, min(y, viewH-height-36))
 }
 
 func selectionFrame(button ui.Element, theme nui.Theme, selected bool) {

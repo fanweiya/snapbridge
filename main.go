@@ -48,8 +48,12 @@ func currentClipMode() string {
 	return clipMode
 }
 
+func validClipMode(mode string) bool {
+	return mode == "image" || mode == "both" || mode == "path"
+}
+
 func setClipMode(mode string) {
-	if mode != "both" && mode != "image" && mode != "path" {
+	if !validClipMode(mode) {
 		panic("未知的复制方式: " + mode)
 	}
 	stateMu.Lock()
@@ -96,7 +100,7 @@ func copyShot(path string, data []byte, mode string) error {
 	if mode == "" {
 		mode = currentClipMode()
 	}
-	if mode != "image" && mode != "both" && mode != "path" {
+	if !validClipMode(mode) {
 		return fmt.Errorf("未知的复制方式: %s", mode)
 	}
 	if mode == "image" {
@@ -189,7 +193,7 @@ func (e *captureEditor) finish(mode string) {
 	if mode == "" {
 		mode = currentClipMode()
 	}
-	if mode != "image" && mode != "both" && mode != "path" {
+	if !validClipMode(mode) {
 		panic("未知的复制方式: " + mode)
 	}
 	if !captureMu.TryLock() {

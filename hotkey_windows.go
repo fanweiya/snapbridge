@@ -15,15 +15,15 @@ import (
 // 系统设置以低级钩子先行吞掉，RegisterHotKey 注册成功却收不到按键。
 // 这里自己挂一个低级键盘钩子，按键到达系统截图服务之前就由本程序接管。
 const (
-	whKeyboardLL  = 13
-	wmKeyDown     = 0x0100
-	wmKeyUp       = 0x0101
-	wmSysKeyDown  = 0x0104
-	wmSysKeyUp    = 0x0105
-	vkSnapshot    = 0x2C
-	vkControl     = 0x11
-	vkMenu        = 0x12
-	snapshotGuard = 280 * time.Millisecond
+	whKeyboardLL     = 13
+	wmKeyDown        = 0x0100
+	wmKeyUp          = 0x0101
+	wmSysKeyDown     = 0x0104
+	wmSysKeyUp       = 0x0105
+	vkSnapshot       = 0x2C
+	vkControl        = 0x11
+	vkMenu           = 0x12
+	snapshotDebounce = 280 * time.Millisecond
 )
 
 type kbdllHookStruct struct {
@@ -58,9 +58,9 @@ var (
 )
 
 var (
-	snapshotMu   sync.Mutex
-	lastSnapshot time.Time
-	snapshotSink = make(chan string, 4)
+	snapshotMu         sync.Mutex
+	lastQueuedSnapshot time.Time
+	snapshotSink       = make(chan string, 4)
 )
 
 // keyHeld 判断某个虚拟键此刻是否处于按下状态。
@@ -81,19 +81,19 @@ func snapshotMode() string {
 	}
 }
 
-// fireSnapshot 去抖后把一次截图请求交给消费协程。
+// queueSnapshotRequest 去抖后把一次截图请求交给消费协程。
 // 时间戳只在请求真的进入队列后才记：通道满时请求被丢，
 // 要是那时也记了时间，之后 280 毫秒内的按键会被去抖挡掉，一起丢掉。
-func fireSnapshot(mode string) {
+func queueSnapshotRequest(mode string) {
 	validateCaptureMode(mode)
 	snapshotMu.Lock()
 	defer snapshotMu.Unlock()
-	if time.Since(lastSnapshot) < snapshotGuard {
+	if time.Since(lastQueuedSnapshot) < snapshotDebounce {
 		return
 	}
 	select {
 	case snapshotSink <- mode:
-		lastSnapshot = time.Now()
+		lastQueuedSnapshot = time.Now()
 	default:
 	}
 }
@@ -104,7 +104,7 @@ var snapshotCallback = syscall.NewCallback(func(nCode, wParam uintptr, kb *kbdll
 		if kb.vkCode == vkSnapshot {
 			switch wParam {
 			case wmKeyDown, wmSysKeyDown:
-				fireSnapshot(snapshotMode())
+				queueSnapshotRequest(snapshotMode())
 			}
 			// 吞掉按下与抬起，系统截图服务与剪贴板行为都不再触发。
 			return 1

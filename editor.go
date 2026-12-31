@@ -60,6 +60,7 @@ type captureEditor struct {
 	textAt                shotPoint
 	textOpen, focusText   bool
 	viewWidth, viewHeight float32
+	toolbarFlipped        bool // 工具栏换到选区另一侧，避开要标注的位置
 }
 
 func newCaptureEditor(capture *ScreenCapture, preset image.Rectangle) *captureEditor {
