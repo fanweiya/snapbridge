@@ -45,6 +45,8 @@ Every completed copy saves a PNG in `%USERPROFILE%\Pictures\SnapBridge\YYYY-MM`.
 
 Drag a handle to resize the selection. Use **V** to move an annotation or the crop. Hold **Shift** while drawing a rectangle to make a square. When editing text, **Enter** confirms and **Shift+Enter** starts a new line. The magnifier shows pixel detail and screen coordinates. The toolbar offers six colors and three stroke sizes. It sits below the selection by default; the flip button on the toolbar moves it above the selection (bottom to top for a fullscreen selection) when it covers what you want to annotate.
 
+Toolbar prototype conclusion: option A (flipping the whole toolbar to the other side, the flip button above) shipped; option B (temporarily hiding it, the keyboard-flow variant) was dropped.
+
 ## Tray, files and updates
 
 SnapBridge runs in the notification area. Use its tray menu to capture, open the screenshot folder, choose clipboard formats, check for updates or exit.

@@ -7,3 +7,4 @@ mygo_windows_*.syso
 /snapbridge.exe
 /.verification/
 /.agents/lock-*.json
+.codegraph/
