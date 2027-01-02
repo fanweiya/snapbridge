@@ -140,7 +140,6 @@ jobs:
           manifest.feedSignature = crypto.sign(null, Buffer.from(proof), signer).toString('base64');
           assert.ok(crypto.verify(null, Buffer.from(proof), crypto.createPublicKey(signer), Buffer.from(manifest.feedSignature,'base64')));
           assert.ok(Buffer.byteLength(JSON.stringify(manifest,null,2)) < 1048576);
-          if (app === 'nvidiadrivertool') fs.writeFileSync('SHA256SUMS.txt', sums(files), {flag:'wx'});
           fs.writeFileSync('update-windows-amd64.json', JSON.stringify(manifest, null, 2) + '\n', {flag:'wx'});
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
