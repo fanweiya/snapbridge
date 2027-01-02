@@ -60,6 +60,7 @@ jobs:
     permissions:
       actions: read
       checks: read
+    continue-on-error: true
     uses: ./.github/workflows/windows-result.yml
 
   ci240:
@@ -73,3 +74,15 @@ jobs:
       checks: read
       contents: read
     steps: *windows-steps
+
+  gate:
+    name: Hosted route gate
+    needs: [windows, verify, ci240]
+    if: >-
+      !cancelled() && needs.verify.outputs.route != 'ci240' && github.repository == 'fanweiya/snapbridge' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Hosted build must have succeeded when route is hosted
+        shell: bash
+        run: test "${{ needs.windows.result }}" = "success"

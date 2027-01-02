@@ -76,6 +76,8 @@ pwsh -NoProfile -File scripts/ci.ps1
 
 The updater tries GitHub Releases directly, then gh-proxy.com and gh-proxy.org for the same public assets if a download or verification fails. It verifies the signed manifest and the package before installation. Older installations use their original address to find the transition release. Restart after updating.
 
+CI quota routing: spending limit/budget 耗尽属额度耗尽、切 240；付款失败/卡异常不切；判定失败/超时默认 route=hosted，不挂发布链。
+
 ## License
 
 [MIT](LICENSE)
